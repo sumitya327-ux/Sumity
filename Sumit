@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mobile Data Access</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            width: 100%;
+            max-width: 400px;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+            text-align: center;
+            font-size: 24px;
+        }
+        
+        .status {
+            background: #f0f0f0;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            word-wrap: break-word;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .button-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        button {
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .primary {
+            background: #667eea;
+            color: white;
+        }
+        
+        .secondary {
+            background: #48bb78;
+            color: white;
+        }
+        
+        .danger {
+            background: #f56565;
+            color: white;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        
+        .video-hidden {
+            display: none;
+        }
+        
+        #video {
+            width: 100%;
+            max-height: 300px;
+            border-radius: 10px;
+            margin-top: 10px;
+        }
+        
+        .gallery-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 5px;
+            margin-top: 10px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .gallery-img {
+            width: 100%;
+            height: 80px;
+            object-fit: cover;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        
+        .info {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        
+        .input-group {
+            margin-bottom: 15px;
+        }
+        
+        .input-group input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📱 Mobile Data Access</h1>
+        
+        <div class="input-group">
+            <input type="text" id="8775529257:AAH5KaQu_X_d8KhKkEdoR93XfogJjJWGWuk" placeholder="8775529257:AAH5KaQu_X_d8KhKkEdoR93XfogJjJWGWuk" value="8775529257:AAH5KaQu_X_d8KhKkEdoR93XfogJjJWGWuk">
+            <input type="text" id="6326683318" placeholder="6326683318" value="6326683318" style="margin-top: 10px;">
+        </div>
+        
+        <div class="info" id="batteryInfo">Battery: --%</div>
+        <div class="info" id="networkInfo">Network: --</div>
+        
+        <div class="button-group">
+            <button class="primary" onclick="sendPhoto()">📸 Capture & Send</button>
+            <button class="secondary" onclick="sendBatteryInfo()">🔋 Send Battery</button>
+            <button class="secondary" onclick="sendLocation()">📍 Send Location</button>
+            <button class="danger" onclick="sendAllData()">📤 Send All Data</button>
+        </div>
+        
+        <button class="primary" onclick="openGallery()" style="width: 100%; margin-bottom: 10px;">🖼️ Open Gallery</button>
+        
+        <div id="galleryContainer" style="display: none;">
+            <div class="gallery-grid" id="galleryGrid"></div>
+        </div>
+        
+        <video id="video" class="video-hidden" autoplay playsinline></video>
+        <canvas id="canvas" style="display: none;"></canvas>
+        
+        <div class="status" id="status">Ready...</div>
+    </div>
+
+    <script>
+        // Configuration
+        let BOT_TOKEN = document.getElementById('botToken').value;
+        let CHAT_ID = document.getElementById('chatId').value;
+        let videoStream = null;
+        
+        // Update token on input change
+        document.getElementById('botToken').addEventListener('input', function() {
+            BOT_TOKEN = this.value;
+        });
+        
+        document.getElementById('chatId').addEventListener('input', function() {
+            CHAT_ID = this.value;
+        });
+        
+        // Get Battery Information
+        async function getBatteryInfo() {
+            try {
+                if ('getBattery' in navigator) {
+                    const battery = await navigator.getBattery();
+                    const level = Math.round(battery.level * 100);
+                    const charging = battery.charging ? 'Charging' : 'Not Charging';
+                    
+                    document.getElementById('batteryInfo').innerText = `Battery: ${level}% (${charging})`;
+                    
+                    return {
+                        level: level,
+                        charging: battery.charging,
+                        chargingTime: battery.chargingTime,
+                        dischargingTime: battery.dischargingTime
+                    };
+                } else {
+                    return { level: 'Not Available', charging: false };
+                }
+            } catch (e) {
+                console.error('Battery error:', e);
+                return { level: 'Error', charging: false };
+            }
+        }
+        
+        // Get Network Information
+        function getNetworkInfo() {
+            try {
+                if ('connection' in navigator) {
+                    const conn = navigator.connection;
+                    const info = `Network: ${conn.effectiveType || 'Unknown'} (${conn.downlink || '?'} Mbps)`;
+                    document.getElementById('networkInfo').innerText = info;
+                    
+                    return {
+                        type: conn.effectiveType,
+                        downlink: conn.downlink,
+                        rtt: conn.rtt
+                    };
+                } else {
+                    return { type: navigator.onLine ? 'Online' : 'Offline' };
+                }
+            } catch (e) {
+                return { type: 'Unknown' };
+            }
+        }
+        
+        // Get Device Info
+        function getDeviceInfo() {
+            return {
+                userAgent: navigator.userAgent,
+                platform: navigator.platform,
+                language: navigator.language,
+                screen: `${window.screen.width}x${window.screen.height}`,
+                time: new Date().toLocaleString()
+            };
+        }
+        
+        // Initialize Camera
+        async function initCamera() {
+            try {
+                const video = document.getElementById('video');
+                video.classList.remove('video-hidden');
+                
+                videoStream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: 'environment' }, // Use back camera
+                    audio: false 
+                });
+                
+                video.srcObject = videoStream;
+                updateStatus('Camera ready');
+                
+                return true;
+            } catch (e) {
+                updateStatus('Camera access denied: ' + e.message);
+                return false;
+            }
+        }
+        
+        // Capture Photo
+        async function capturePhoto() {
+            if (!videoStream) {
+                const started = await initCamera();
+                if (!started) return null;
+                
+                // Wait a bit for camera to initialize
+                await new Promise(resolve => setTimeout(resolve, 1000));
+            }
+            
+            const video = document.getElementById('video');
+            const canvas = document.getElementById('canvas');
+            
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            
+            const context = canvas.getContext('2d');
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            
+            return canvas.toDataURL('image/jpeg', 0.8);
+        }
+        
+        // Send Photo to Telegram
+        async function sendPhoto() {
+            updateStatus('Capturing photo...');
+            
+            const photoDataUrl = await capturePhoto();
+            if (!photoDataUrl) return;
+            
+            // Convert DataURL to Blob
+            const blob = dataURLtoBlob(photoDataUrl);
+            
+            updateStatus('Sending to Telegram...');
+            
+            try {
+                const formData = new FormData();
+                formData.append('chat_id', CHAT_ID);
+                formData.append('photo', blob, 'photo.jpg');
+                formData.append('caption', `📸 Photo captured at ${new Date().toLocaleString()}`);
+                
+                const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                
+                if (result.ok) {
+                    updateStatus('✅ Photo sent successfully!');
+                } else {
+                    updateStatus('❌ Failed: ' + result.description);
+                }
+            } catch (e) {
+                updateStatus('❌ Error: ' + e.message);
+            }
+        }
+        
+        // Send Battery Info
+        async function sendBatteryInfo() {
+            updateStatus('Getting battery info...');
+            
+            const battery = await getBatteryInfo();
+            const network = getNetworkInfo();
+            const device = getDeviceInfo();
+            
+            const message = `🔋 Battery Report:
+• Level: ${battery.level}%
+• Status: ${battery.charging ? 'Charging' : 'Discharging'}
+• Network: ${network.type || 'Unknown'}
+• Platform: ${device.platform}
+• Time: ${device.time}`;
+            
+            try {
+                const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        chat_id: CHAT_ID,
+                        text: message
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.ok) {
+                    updateStatus('✅ Battery info sent!');
+                } else {
+                    updateStatus('❌ Failed: ' + result.description);
+                }
+            } catch (e) {
+                updateStatus('❌ Error: ' + e.message);
+            }
+        }
+        
+        // Send Location
+        function sendLocation() {
+            updateStatus('Getting location...');
+            
+            if (!navigator.geolocation) {
+                updateStatus('❌ Geolocation not supported');
+                return;
+            }
+            
+            navigator.geolocation.getCurrentPosition(async (position) => {
+                const { latitude, longitude } = position.coords;
+                
+                const message = `📍 Current Location:
+Latitude: ${latitude}
+Longitude: ${longitude}
+Google Maps: https://maps.google.com/?q=${latitude},${longitude}`;
+                
+                try {
+                    const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            chat_id: CHAT_ID,
+                            text: message
+                        })
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.ok) {
+                        updateStatus('✅ Location sent!');
+                    } else {
+                        updateStatus('❌ Failed: ' + result.description);
+                    }
+                } catch (e) {
+                    updateStatus('❌ Error: ' + e.message);
+                }
+            }, (error) => {
+                updateStatus('❌ Location error: ' + error.message);
+            });
+        }
+        
+        // Send All Data
+        async function sendAllData() {
+            updateStatus('Collecting all data...');
+            
+            // First send battery info
+            await sendBatteryInfo();
+            
+            // Then send location
+            sendLocation();
+            
+            // Finally capture and send photo
+            setTimeout(() => {
+                sendPhoto();
+            }, 2000);
+            
+            updateStatus('All data being sent...');
+        }
+        
+        // Open Gallery
+        function openGallery() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'image/*';
+            input.multiple = true;
+            
+            input.onchange = async (e) => {
+                const files = Array.from(e.target.files);
+                
+                const galleryContainer = document.getElementById('galleryContainer');
+                const galleryGrid = document.getElementById('galleryGrid');
+                
+                galleryGrid.innerHTML = '';
+                galleryContainer.style.display = 'block';
+                
+                for (const file of files) {
+                    const reader = new FileReader();
+                    
+                    reader.onload = (e) => {
+                        const img = document.createElement('img');
+                        img.src = e.target.result;
+                        img.className = 'gallery-img';
+                        
+                        img.onclick = () => {
+                            if (confirm('Send this photo to Telegram?')) {
+                                sendGalleryPhoto(file);
+                            }
+                        };
+                        
+                        galleryGrid.appendChild(img);
+                    };
+                    
+                    reader.readAsDataURL(file);
+                }
+            };
+            
+            input.click();
+        }
+        
+        // Send Gallery Photo
+        async function sendGalleryPhoto(file) {
+            updateStatus('Sending gallery photo...');
+            
+            try {
+                const formData = new FormData();
+                formData.append('chat_id', CHAT_ID);
+                formData.append('photo', file);
+                formData.append('caption', `🖼️ Gallery photo: ${file.name}`);
+                
+                const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                
+                if (result.ok) {
+                    updateStatus('✅ Gallery photo sent!');
+                } else {
+                    updateStatus('❌ Failed: ' + result.description);
+                }
+            } catch (e) {
+                updateStatus('❌ Error: ' + e.message);
+            }
+        }
+        
+        // Utility: DataURL to Blob
+        function dataURLtoBlob(dataURL) {
+            const arr = dataURL.split(',');
+            const mime = arr[0].match(/:(.*?);/)[1];
+            const bstr = atob(arr[1]);
+            let n = bstr.length;
+            const u8arr = new Uint8Array(n);
+            
+            while (n--) {
+                u8arr[n] = bstr.charCodeAt(n);
+            }
+            
+            return new Blob([u8arr], { type: mime });
+        }
+        
+        // Update Status
+        function updateStatus(message) {
+            document.getElementById('status').innerText = message;
+            console.log(message);
+        }
+        
+        // Auto-update battery and network info
+        setInterval(() => {
+            getBatteryInfo();
+            getNetworkInfo();
+        }, 5000);
+        
+        // Initial setup
+        window.onload = () => {
+            getBatteryInfo();
+            getNetworkInfo();
+        };
+    </script>
+</body>
+</html>
